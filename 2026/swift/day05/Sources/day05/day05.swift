@@ -14,7 +14,7 @@ import Foundation
 struct day05 {
     static func main() {
         var input = try! String(
-            contentsOfFile: "../inputs/day05-test.txt",
+            contentsOfFile: "../inputs/day05.txt",
             encoding: .utf8
         ).trimmingCharacters(in: .newlines)
         let text: Set<Character> = ["[", "]"]
@@ -33,59 +33,113 @@ struct day05 {
                 limit: 3
             )
         }
-        print("Instructions: ", part_one_instructions.count)
         var part_one_sum = 0
         for v in calculate(instructions: part_one_instructions, part: false) {
             part_one_sum += Int(v) ?? 0
         }
         print("Part One:", part_one_sum)
-        // print("\n\n\n ------------------- \n\n\n")
 
         // PART II
-        var part_two_instructions: [[String]] = []
-        for instruction in get_working_first_button(instructions: instructions) {
-            print("Instruction:", instruction)
-            part_two_instructions.append([instruction])
-            part_two_instructions += create(
-                instructions: instructions,
-                instruction: [instruction],
-                patterns: [],
-                count: 0,
-                limit: instructions.count
-            )
-        }
-        print("Instructions: ", part_two_instructions.count)
-        var part_two_sum = 0
-        for v in calculate(instructions: part_two_instructions, part: true) {
-            if let n = Int(v) {
-                part_two_sum += n
-
-            } else {
-                print("NUMBER NOT FOUND")
-            }
-        }
-        print("Part Two:", part_two_sum)
+        let sum = part_two(instructions: instructions)
+        print("Part Two:", sum)
     }
 }
 
-func get_working_first_button(instructions: [String]) -> [String] {
-    var working_instructions: [String] = []
-    for instruction in instructions {
-        if instruction.contains(Character("*")) || instruction.contains(Character("/"))
-            || instruction.contains("oct") || instruction.contains("bksp")
-        {
-            continue
-        } else if instruction.contains("->") {
-            let from_to: [String] = instruction.components(separatedBy: "->")
-            if from_to[0] != "0" {
-                continue
+func part_two(instructions: [String]) -> Int {
+
+    var seen_values: [String] = []
+    var queue: [String] = ["0"]
+
+    while queue.count != 0 {
+        // print(queue)
+        let value: String = queue.removeFirst()
+        if seen_values.contains(value) != true {
+            // print("in first if")
+            seen_values.append(value)
+            for instruction in instructions {
+                // print(instruction)
+                let new_value = get_next_value(value: value, instruction: instruction)
+                // print(new_value)
+                if new_value.count > 4 {
+                    continue
+                }
+                if seen_values.contains(new_value) != true {
+                    queue.append(new_value)
+                }
             }
         }
-        working_instructions.append(instruction)
     }
-    return working_instructions
-
+    var sum = 0
+    for v in seen_values {
+        sum += Int(v) ?? 0
+    }
+    return sum
 }
+
+func get_next_value(value: String, instruction: String) -> String {
+    if instruction.contains(Character("*")) {
+        // [*A] - multiplies
+        if value == "0" {
+            return "0"
+        }
+        var i = instruction
+        i.removeAll(where: { $0 == Character("*") })
+        if let v = Int(value), let i = Int(i) {
+            return String(v * i)
+        }
+
+    } else if instruction.contains(Character("/")) {
+        // [/A] - divides
+        if value == "0" {
+            return "0"
+        }
+        var i = instruction
+        i.removeAll(where: { $0 == Character("/") })
+        if let v = Int(value), let i = Int(i) {
+            return String(v / i)
+        }
+
+    } else if instruction.contains("->") {
+        let from_to: [String] = instruction.components(separatedBy: "->")
+        if value.contains(from_to[0]) {
+            var new_value = ""
+            for c in value {
+                if c == Character(from_to[0]) {
+                    new_value.append(from_to[1])
+                } else {
+                    new_value.append(c)
+                }
+            }
+            return new_value
+        }
+        return value
+
+    } else if instruction == "oct" {
+        // thank you stackoverflow <3
+        if let decimal = Int(String(Int(value) ?? 0, radix: 8)) {
+            return String(decimal)
+        }
+    } else if instruction == "bksp" {
+        // [bksp] - backspace
+        if value.count == 1 {
+            return "0"
+        }
+        var tmp = value
+        _ = tmp.popLast()
+        return tmp
+
+    } else {
+        // [A] - append
+        if value == "0" {
+            return instruction
+        }
+        var tmp = value
+        tmp.append(instruction)
+        return tmp
+    }
+    return "0"
+}
+
 func create(
     instructions: [String],
     instruction: [String],
@@ -96,10 +150,6 @@ func create(
 
     let count = count + 1
     var patterns = patterns
-    // print("----------\n\(patterns.count)/\n435848049")
-    print(instruction)
-
-    // break
     if count >= limit {
         return patterns
     }
@@ -196,14 +246,9 @@ func calculate(instructions: [[String]], part: Bool) -> [String] {
                 value.append(button)
             }
         }
-        // if Int(value) ?? 0 > 0 {
-        // print("\(value) : \(instruction)")
-        // }
         if all_values.contains(value) != true {
             all_values.append(value)
         }
-        // all_values.append(value)
-        // break
     }
     return all_values
 }
